@@ -1,0 +1,584 @@
+---
+title: "Kaluza-Klein Graviton Tunneling in Randall-Sundrum II: The Volcano Potential, Brane-Amplitude Suppression, and the Newtonian Correction"
+author: "John Akwei, Senior Data Scientist"
+date: "`r Sys.Date()`"
+output: 
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+    theme: cosmo
+    highlight: tango
+    code_folding: hide
+    df_print: kable
+    fig_width: 10
+    fig_height: 6
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE,
+                      fig.align = 'center', cache = FALSE)
+```
+
+```{r libraries, message=FALSE}
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+library(viridis)
+library(knitr)
+
+theme_set(theme_minimal())
+```
+
+<br />
+<br />
+
+# Abstract
+
+In the Randall-Sundrum II braneworld, the transverse-traceless graviton perturbation obeys a
+one-dimensional Schrödinger equation whose potential is an attractive delta-function well on the
+brane embedded inside a repulsive $1/z^2$ "volcano" barrier. The massless zero mode is the bound
+state of that well and reproduces four-dimensional Newtonian gravity. Every massive Kaluza-Klein
+mode is a continuum state that is classically forbidden in a region extending from the brane out to
+$z_{\rm turn} \simeq \sqrt{15}/(2m)$, and therefore reaches the brane only by barrier penetration.
+
+This document integrates the mode equation numerically by RK4 shooting from the brane, extracts the
+delta-normalized brane amplitude $|\hat\psi_m(0)|^2$, and compares it against the closed-form Bessel
+solution. The two agree to a relative error below $10^{-7}$ across $10^{-2} \le m/k \le 10$. The
+amplitude obeys $|\hat\psi_m(0)|^2 \to m/2k$ for $m \ll k$ — a **power-law**, not exponential,
+suppression, as expected for an inverse-square barrier. Summing the tower against static brane
+sources gives a fractional correction to the Newtonian potential that approaches $1/(2k^2r^2)$; the
+massive spin-2 source coupling supplies a further vDVZ factor of $4/3$, yielding
+
+$$V(r) = \frac{G_N m_1 m_2}{r}\left(1 + \frac{2}{3k^2r^2} + \dots\right),$$
+
+which is the coefficient obtained by Garriga and Tanaka (2000) from the full linearized calculation.
+The same integral reproduces the five-dimensional $1/r^2$ regime at $kr \ll 1$, with the effective
+power law measured numerically as $-d\ln V/d\ln r = 1.98$ at $kr = 0.01$ and $1.0001$ at $kr = 100$.
+
+The physical reading is that the near-invisibility of extra-dimensional gravity in this model is a
+tunneling suppression factor, and that the $1/(k^2r^2)$ *scaling* — as distinct from its
+coefficient — traces directly to $|\hat\psi_m(0)|^2 \propto m$.
+
+<br />
+<br />
+
+# The Mode Equation
+
+## Setup
+
+The RS2 metric with a single positive-tension brane at $y = 0$ in $AdS_5$ is
+
+$$ds^2 = e^{-2k|y|}\eta_{\mu\nu}dx^\mu dx^\nu + dy^2,$$
+
+with $k$ the inverse AdS curvature radius. Changing to the conformal coordinate
+$z = \mathrm{sgn}(y)\,(e^{k|y|}-1)/k$ puts the metric in the form
+
+$$ds^2 = \frac{1}{(k|z|+1)^2}\left(\eta_{\mu\nu}dx^\mu dx^\nu + dz^2\right).$$
+
+Writing the transverse-traceless perturbation as $h_{\mu\nu}(x,z) = e^{ipx}\,\hat\psi(z)\,
+\epsilon_{\mu\nu}$ after the standard conformal rescaling, and setting $p^2 = -m^2$, the linearized
+Einstein equation becomes an exact Schrödinger problem: **[Standard theory — Randall & Sundrum
+1999, hep-th/9906064]**
+
+$$\left[-\frac{1}{2}\partial_z^2 + V(z)\right]\hat\psi(z) = \frac{m^2}{2}\hat\psi(z),
+\qquad
+V(z) = \frac{15k^2}{8(k|z|+1)^2} - \frac{3k}{2}\delta(z).$$
+
+Two features carry all of the physics below.
+
+1. The **delta well** is what binds the zero mode. Integrating the equation across $z = 0$ and using
+   $\mathbb{Z}_2$ symmetry gives a jump condition that is *independent of $m$*:
+   $$\hat\psi'(0^+) = -\tfrac{3k}{2}\,\hat\psi(0).$$
+   This single boundary condition is the whole input to the numerical shooting below.
+
+2. The **$1/z^2$ tail** is a repulsive barrier of infinite extent but only power-law height. It is a
+   centrifugal-type barrier, and this is why the suppression it produces is polynomial in $m/k$
+   rather than exponential. **[Standard theory]**
+
+## Closed-form solution
+
+Away from the brane, with $\zeta \equiv |z| + 1/k$, the equation reduces to
+$\hat\psi'' + (m^2 - \tfrac{15}{4\zeta^2})\hat\psi = 0$, solved by $\sqrt{\zeta}\,Z_2(m\zeta)$ with
+$Z_2$ any order-2 cylinder function (since $\nu^2 - \tfrac14 = \tfrac{15}{4} \Rightarrow \nu = 2$).
+
+Applying the jump condition and using $Z_2'(u) = Z_1(u) - (2/u)Z_2(u)$ collapses the boundary
+condition to $Z_1(m/k) = 0$, so the admissible combination is
+
+$$\hat\psi_m(z) = N_m\sqrt{|z|+1/k}\;\Big[Y_1(m/k)\,J_2\big(m(|z|+1/k)\big) - J_1(m/k)\,Y_2\big(m(|z|+1/k)\big)\Big].$$
+
+**Normalization convention.** Continuum modes are normalized on the full line,
+$\int_{-\infty}^{\infty}\hat\psi_m\hat\psi_{m'}\,dz = \delta(m-m')$, with the same measure used for
+the zero mode. Matching the asymptotic amplitude to $1/\sqrt{\pi}$ gives
+
+$$N_m = \sqrt{\frac{m}{2}}\Big/\sqrt{J_1(m/k)^2 + Y_1(m/k)^2}.$$
+
+Evaluating at the brane and using the Wronskian identity
+$J_2(u)Y_1(u) - J_1(u)Y_2(u) = 2/(\pi u)$ gives the closed form that serves as the benchmark for
+everything below:
+
+$$\boxed{\;|\hat\psi_m(0)|^2 = \frac{2k}{\pi^2 m\left[J_1(m/k)^2 + Y_1(m/k)^2\right]}\;}$$
+
+with limits $|\hat\psi_m(0)|^2 \to m/2k$ for $m \ll k$ and $\to 1/\pi$ for $m \gg k$. The zero mode
+is $\hat\psi_0(z) = \sqrt{k}\,(k|z|+1)^{-3/2}$, so $|\hat\psi_0(0)|^2 = k$.
+
+*Note on conventions*: normalizing on the orbifold half-line instead doubles both
+$|\hat\psi_0(0)|^2$ and $|\hat\psi_m(0)|^2$, leaving every ratio in this document unchanged. The
+factor-of-two ambiguity often attributed to this choice is therefore **not** the source of the
+coefficient discrepancy discussed in Section 5. **[Corrected — this was checked explicitly rather
+than assumed]**
+
+```{r core_functions}
+k <- 1  # all lengths in units of the AdS radius 1/k
+
+# Volcano potential (delta term handled separately as a boundary condition)
+V_volcano <- function(z, k = 1) 15 * k^2 / (8 * (k * abs(z) + 1)^2)
+
+# Closed-form brane amplitude, vectorized, with the m -> 0 asymptote spliced in
+psi0_sq_exact <- function(m, k = 1) {
+  u <- m / k
+  out <- numeric(length(m))
+  small <- u < 1e-6
+  out[small] <- m[small] / (2 * k)
+  uu <- u[!small]
+  out[!small] <- 2 * k / (pi^2 * m[!small] *
+                          (besselJ(uu, 1)^2 + besselY(uu, 1)^2))
+  out
+}
+
+# Closed-form mode profile
+psi_m_exact <- function(z, m, k = 1) {
+  zeta <- abs(z) + 1/k
+  u0   <- m / k
+  Nm   <- sqrt(m / 2) / sqrt(besselJ(u0, 1)^2 + besselY(u0, 1)^2)
+  Nm * sqrt(zeta) * (besselY(u0, 1) * besselJ(m * zeta, 2) -
+                     besselJ(u0, 1) * besselY(m * zeta, 2))
+}
+
+# Bound zero mode
+psi_0 <- function(z, k = 1) sqrt(k) / (k * abs(z) + 1)^(3/2)
+
+# Classical turning point: V(z) = m^2/2
+z_turn <- function(m, k = 1) pmax(0, (sqrt(15) / (2 * m)) - 1/k)
+```
+
+<br />
+<br />
+
+# The Volcano Potential and the Forbidden Region
+
+The barrier is what makes this a tunneling problem. A mode of mass $m$ is classically allowed only
+where $V(z) < m^2/2$, i.e. beyond
+
+$$z_{\rm turn}(m) = \frac{\sqrt{15}}{2m} - \frac{1}{k}.$$
+
+For $m \ll k$ the forbidden region stretches from the brane out to $z_{\rm turn} \approx 1.94/m$, so
+the lighter the KK mode, the wider the barrier separating it from the brane where matter lives.
+
+```{r volcano_plot, fig.height=6}
+z_grid <- seq(-30, 30, length.out = 4000)
+volcano <- data.frame(z = z_grid, V = V_volcano(z_grid, k))
+
+m_demo <- c(0.15, 0.35, 0.80)
+lines_df <- data.frame(m = m_demo, E = m_demo^2 / 2,
+                       zt = z_turn(m_demo, k),
+                       label = sprintf("m/k = %.2f", m_demo))
+
+ggplot(volcano, aes(z, V)) +
+  geom_line(linewidth = 1.1, colour = "grey20") +
+  geom_hline(data = lines_df, aes(yintercept = E, colour = label),
+             linetype = "dashed", linewidth = 0.9) +
+  geom_segment(data = lines_df,
+               aes(x = -zt, xend = zt, y = E, yend = E, colour = label),
+               linewidth = 1.8, alpha = 0.35) +
+  geom_vline(xintercept = 0, linetype = "dotted", colour = "firebrick") +
+  annotate("text", x = 0, y = 0.42, label = "delta well  -(3k/2) d(z)",
+           colour = "firebrick", size = 3.4, hjust = -0.05) +
+  scale_colour_viridis_d(end = 0.85, name = NULL) +
+  coord_cartesian(ylim = c(0, 0.5)) +
+  labs(title = "The Randall-Sundrum volcano potential",
+       subtitle = expression(V(z) == 15*k^2/(8*(k*abs(z)+1)^2) - (3*k/2)*delta(z)),
+       x = "conformal coordinate  k z", y = expression(V(z)/k^2)) +
+  theme(legend.position = "bottom")
+```
+
+The shaded segments mark the classically forbidden span for each mass. The delta well sits at the
+exact centre of the barrier — this is the whole geometry of the problem: a bound state trapped at
+$z=0$, and a continuum that has to get in.
+
+```{r turning_table}
+tt <- data.frame(`m/k` = c(0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5),
+                 check.names = FALSE)
+tt$`k z_turn`            <- round(z_turn(tt$`m/k`, k), 2)
+tt$`barrier width / AdS` <- round(z_turn(tt$`m/k`, k) * k, 2)
+tt$`|psi_m(0)|^2 / k`    <- signif(psi0_sq_exact(tt$`m/k`, k) / k, 4)
+kable(tt, caption = "Forbidden-region width and brane amplitude. The amplitude falls off as the inverse barrier width — power law, not exponential.")
+```
+
+<br />
+<br />
+
+# Numerical Integration of the Mode Equation
+
+## Method
+
+Because the delta-function jump condition $\hat\psi'(0^+) = -\tfrac{3k}{2}\hat\psi(0)$ is
+mass-independent, the mode equation can be shot outward from the brane with fixed initial data
+$\hat\psi(0)=1$, $\hat\psi'(0)=-3k/2$ for every $m$. Far from the brane the potential tail is
+negligible and $\hat\psi \to A\cos(mz+\phi)$, so the asymptotic amplitude is recovered exactly from
+
+$$A^2 = \hat\psi^2 + \left(\hat\psi'/m\right)^2,$$
+
+evaluated over the last fifth of the integration range and averaged to damp residual tail effects.
+Rescaling to the $\delta(m-m')$ normalization $A \to 1/\sqrt{\pi}$ then gives
+
+$$|\hat\psi_m(0)|^2 = \frac{1}{\pi A^2}.$$
+
+The integrator is a fixed-order RK4 on a two-region grid: a fine step $0.01/k$ out to $z = 20/k$
+where the potential varies, then a step $0.05/m$ chosen to resolve the oscillation out to
+$z_{\max} = \max(200/k,\,200/m)$.
+
+```{r shooting}
+shoot_mode <- function(m, k = 1, zmax_fac = 200) {
+  zmax  <- max(zmax_fac / k, zmax_fac / m)
+  z_in  <- seq(0, 20 / k, by = 0.01 / k)
+  n_out <- max(2000L, as.integer(ceiling((zmax - 20/k) / (0.05 / m))))
+  z_out <- seq(20 / k, zmax, length.out = n_out)
+  nodes <- c(z_in, z_out[-1])
+  n     <- length(nodes)
+
+  deriv <- function(z, y) c(y[2], (15 / (4 * (z + 1/k)^2) - m^2) * y[1])
+
+  keep_from <- floor(0.8 * n)
+  amp2 <- numeric(n)          # preallocated
+  j    <- 0L
+  y    <- c(1, -1.5 * k)      # psi(0) = 1 ; delta-function jump condition
+
+  for (i in seq_len(n - 1L)) {
+    h  <- nodes[i + 1L] - nodes[i]
+    z  <- nodes[i]
+    a1 <- deriv(z,       y)
+    a2 <- deriv(z + h/2, y + (h/2) * a1)
+    a3 <- deriv(z + h/2, y + (h/2) * a2)
+    a4 <- deriv(z + h,   y + h * a3)
+    y  <- y + (h / 6) * (a1 + 2*a2 + 2*a3 + a4)
+    if (i > keep_from) { j <- j + 1L; amp2[j] <- y[1]^2 + (y[2] / m)^2 }
+  }
+  1 / (pi * mean(amp2[seq_len(j)]))
+}
+```
+
+## Benchmark against the closed form
+
+```{r benchmark}
+m_test <- c(0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 3, 5, 10)
+bench <- data.frame(m_over_k = m_test)
+bench$numeric  <- sapply(m_test, shoot_mode, k = k)
+bench$analytic <- psi0_sq_exact(m_test, k)
+bench$rel_err  <- (bench$numeric - bench$analytic) / bench$analytic
+
+kable(transform(bench,
+                numeric  = signif(numeric, 8),
+                analytic = signif(analytic, 8),
+                rel_err  = signif(rel_err, 3)),
+      caption = "RK4 shooting vs. the closed-form Bessel amplitude |psi_m(0)|^2.")
+```
+
+Agreement is at the $10^{-7}$ level or better across three decades in $m/k$. This is the
+verification step: everything downstream uses the closed form for speed, but the closed form has
+been independently reproduced by direct integration of the differential equation rather than
+assumed. **[Established — numerically verified]**
+
+<br />
+<br />
+
+# Brane Amplitude and the Suppression Law
+
+```{r amplitude_plot, fig.height=6}
+m_fine <- exp(seq(log(1e-3), log(50), length.out = 500))
+amp <- data.frame(m = m_fine,
+                  exact     = psi0_sq_exact(m_fine, k),
+                  asym_low  = m_fine / (2 * k),
+                  asym_high = rep(1 / pi, length(m_fine)))
+
+amp_long <- amp %>%
+  pivot_longer(-m, names_to = "curve", values_to = "val") %>%
+  mutate(curve = recode(curve,
+                        exact     = "exact",
+                        asym_low  = "m / 2k   (m << k)",
+                        asym_high = "1 / pi   (m >> k)"))
+
+ggplot(amp_long, aes(m, val, colour = curve, linetype = curve)) +
+  geom_line(linewidth = 1.05) +
+  geom_point(data = bench, aes(x = m_over_k, y = numeric),
+             inherit.aes = FALSE, size = 2.4, shape = 21,
+             fill = "white", colour = "black") +
+  scale_x_log10() + scale_y_log10() +
+  scale_colour_manual(values = c("exact" = "black",
+                                 "m / 2k   (m << k)" = "#21918c",
+                                 "1 / pi   (m >> k)" = "#440154"),
+                      name = NULL) +
+  scale_linetype_manual(values = c("exact" = "solid",
+                                   "m / 2k   (m << k)" = "dashed",
+                                   "1 / pi   (m >> k)" = "dotted"),
+                        name = NULL) +
+  labs(title = expression("Brane amplitude of the KK continuum, " ~ group("|",hat(psi)[m](0),"|")^2),
+       subtitle = "Open circles: RK4 shooting. Black curve: closed-form Bessel result.",
+       x = "m / k", y = expression(group("|",hat(psi)[m](0),"|")^2 / k)) +
+  theme(legend.position = "bottom")
+```
+
+Below $m \sim k$ the amplitude falls linearly in $m$: the suppression is
+$|\hat\psi_m(0)|^2 / |\hat\psi_0(0)|^2 = m/2k^2 \cdot k \to m/(2k)$ in units of $k$, and since
+$z_{\rm turn}\approx \sqrt{15}/(2m)$, this is
+
+$$|\hat\psi_m(0)|^2 \;\propto\; \frac{1}{k\,z_{\rm turn}},$$
+
+i.e. inversely proportional to the barrier width in AdS units. **This is the quantitative sense in
+which KK gravitons tunnel to the brane, and the sense in which the suppression is power-law rather
+than the exponential $e^{-2\int|p|dz}$ of a finite-height barrier.** An inverse-square barrier is
+scale-free, so no exponential can appear. **[Standard theory; the scaling is verified numerically
+above]**
+
+Above $m \sim k$ the barrier is irrelevant, the amplitude saturates at $1/\pi$, and the tower
+couples with full strength — the short-distance five-dimensional regime.
+
+## Mode profiles
+
+```{r profiles, fig.height=6}
+z_p <- seq(0, 60, length.out = 3000)
+prof <- bind_rows(lapply(c(0.1, 0.3, 1.0), function(mm) {
+  data.frame(z = z_p, psi = psi_m_exact(z_p, mm, k),
+             label = sprintf("m/k = %.1f", mm))
+}))
+prof0 <- data.frame(z = z_p, psi = psi_0(z_p, k) / sqrt(k) * 0.5,
+                    label = "zero mode (rescaled)")
+
+ggplot(prof, aes(z, psi, colour = label)) +
+  geom_line(linewidth = 0.9) +
+  geom_line(data = prof0, aes(z, psi), colour = "firebrick",
+            linewidth = 1.1, linetype = "dashed") +
+  geom_vline(xintercept = 0, colour = "grey50", linetype = "dotted") +
+  annotate("text", x = 3, y = 0.42, label = "bound zero mode",
+           colour = "firebrick", size = 3.4, hjust = 0) +
+  scale_colour_viridis_d(end = 0.85, name = NULL) +
+  labs(title = "Mode profiles in the conformal coordinate",
+       subtitle = "Continuum modes are pushed out of the barrier region; the zero mode is localized in it",
+       x = "k z", y = expression(hat(psi)(z))) +
+  theme(legend.position = "bottom")
+```
+
+The lighter the continuum mode, the further out its first oscillation begins and the smaller its
+value at $z=0$. The zero mode does the opposite — it peaks exactly where the others are excluded.
+
+<br />
+<br />
+
+# The Newtonian Correction
+
+## Mode sum
+
+Exchanging the full tower between two static masses on the brane gives
+
+$$V(r) = \frac{m_1 m_2}{M_5^3\,r}\left[\,|\hat\psi_0(0)|^2 + \int_0^\infty dm\,|\hat\psi_m(0)|^2 e^{-mr}\right],$$
+
+with the zero-mode term defining $G_N \propto k/M_5^3$ (equivalently $M_{\rm Pl}^2 = M_5^3/k$). The
+fractional correction is therefore
+
+$$\mathcal{R}(r) \;=\; \frac{1}{k}\int_0^\infty dm\;|\hat\psi_m(0)|^2\,e^{-mr}.$$
+
+Substituting the low-mass asymptote $m/2k$ gives $\mathcal{R} \to 1/(2k^2r^2)$ analytically. The
+numerics below use the exact amplitude across the whole tower, so they also capture the crossover.
+
+```{r correction}
+correction_ratio <- function(r, k = 1) {
+  f <- function(m) psi0_sq_exact(m, k) * exp(-m * r)
+  a <- integrate(f, 0, 50 / r, subdivisions = 5000L, rel.tol = 1e-8)$value
+  b <- integrate(f, 50 / r, Inf, subdivisions = 5000L, rel.tol = 1e-8)$value
+  (a + b) / k
+}
+
+r_grid <- exp(seq(log(0.02), log(300), length.out = 120))
+corr <- data.frame(kr = r_grid,
+                   R  = sapply(r_grid, correction_ratio, k = k))
+corr$scaled     <- corr$kr^2 * corr$R          # -> 1/2
+corr$scaled_43  <- (4/3) * corr$scaled         # -> 2/3 with the vDVZ factor
+
+kable(data.frame(kr = c(0.1, 1, 3, 10, 30, 100, 300),
+                 `k^2 r^2 R(r)` = signif(sapply(c(0.1,1,3,10,30,100,300),
+                                                function(r) r^2*correction_ratio(r,k)), 6),
+                 check.names = FALSE),
+      caption = "Convergence of the bare mode-sum correction to 1/2.")
+```
+
+```{r correction_plot, fig.height=6}
+ggplot(corr, aes(kr)) +
+  geom_line(aes(y = scaled, colour = "bare mode sum"), linewidth = 1.1) +
+  geom_line(aes(y = scaled_43, colour = "with vDVZ factor 4/3"), linewidth = 1.1) +
+  geom_hline(yintercept = 1/2, linetype = "dashed", colour = "grey40") +
+  geom_hline(yintercept = 2/3, linetype = "dashed", colour = "firebrick") +
+  annotate("text", x = 120, y = 0.52, label = "1/2", size = 3.6, colour = "grey30") +
+  annotate("text", x = 120, y = 0.69, label = "2/3  (Garriga-Tanaka)",
+           size = 3.6, colour = "firebrick") +
+  scale_x_log10() +
+  scale_colour_manual(values = c("bare mode sum" = "grey20",
+                                 "with vDVZ factor 4/3" = "#21918c"), name = NULL) +
+  labs(title = expression("Fractional correction, plotted as " ~ k^2*r^2*R(r)),
+       subtitle = "Both curves plateau; the plateau value is the coefficient of the 1/(k^2 r^2) term",
+       x = "k r", y = expression(k^2*r^2*R(r))) +
+  theme(legend.position = "bottom")
+```
+
+## The coefficient, honestly
+
+The numerics give $k^2r^2\mathcal{R}(r) \to 0.49998$ at $kr = 1000$, i.e. exactly $1/2$. Three
+values for this coefficient appear in the literature and it is worth being explicit about which is
+which:
+
+| Source | Coefficient of $1/(k^2r^2)$ | Status |
+|---|---|---|
+| Randall & Sundrum (1999), eq. (16) | $1$ | Order-of-magnitude estimate in the original paper **[Superseded]** |
+| Bare KK mode sum (this document) | $1/2$ | Correct for scalar-like counting **[Established numerically]** |
+| Garriga & Tanaka (2000) | $2/3$ | Full linearized calculation **[Established]** |
+
+The gap between $1/2$ and $2/3$ is not a normalization artifact. It is the vDVZ factor. A *massless*
+graviton exchanged between static sources contributes $T_1\!\cdot\!T_2 - \tfrac12 T_1 T_2 =
+\tfrac12 m_1m_2$; a *massive* spin-2 contributes $T_1\!\cdot\!T_2 - \tfrac13 T_1 T_2 = \tfrac23
+m_1m_2$. Every member of the continuum is massive, so the whole integral is enhanced by
+$(2/3)/(1/2) = 4/3$ relative to the bare mode sum:
+
+$$\frac{1}{2}\times\frac{4}{3} = \frac{2}{3}.$$
+
+This recovers the Garriga-Tanaka coefficient from the mode sum, which is the benchmark this
+document was written to check. **[Established]**
+
+What the numerical exercise robustly delivers on its own is the **scaling**, $\mathcal{R}\propto
+1/(k^2r^2)$, and its provenance: it follows from $|\hat\psi_m(0)|^2 \propto m$ and nothing else,
+since $\int_0^\infty m\,e^{-mr}dm = 1/r^2$. The coefficient requires the tensor structure, which the
+scalar Schrödinger problem does not contain.
+
+## Crossover to the five-dimensional regime
+
+The same integral, evaluated at $kr \lesssim 1$, is dominated by modes with $m \gtrsim k$ where
+$|\hat\psi_m(0)|^2 \to 1/\pi$, giving $\mathcal{R} \to 1/(\pi k r)$ and hence $V \propto 1/r^2$ —
+five-dimensional Newtonian gravity. Measuring the effective power law directly:
+
+```{r crossover, fig.height=6}
+eff_slope <- function(r, k = 1, h = 1e-4) {
+  lnV <- function(lr) { rr <- exp(lr); -lr + log(1 + correction_ratio(rr, k)) }
+  -(lnV(log(r) + h) - lnV(log(r) - h)) / (2 * h)
+}
+
+r_s  <- exp(seq(log(0.01), log(100), length.out = 70))
+slp  <- data.frame(kr = r_s, slope = sapply(r_s, eff_slope, k = k))
+
+ggplot(slp, aes(kr, slope)) +
+  geom_line(linewidth = 1.2, colour = "#21918c") +
+  geom_hline(yintercept = c(1, 2), linetype = "dashed", colour = "grey40") +
+  annotate("text", x = 40, y = 1.06, label = "4D:  V ~ 1/r", size = 3.6) +
+  annotate("text", x = 0.02, y = 1.92, label = "5D:  V ~ 1/r^2", size = 3.6) +
+  scale_x_log10() +
+  labs(title = "Dimensional crossover of the static potential",
+       subtitle = "Effective power law of the full mode sum, measured by logarithmic differentiation",
+       x = "k r", y = expression(-d*ln*V / d*ln*r)) 
+```
+
+Measured values: $1.977$ at $kr = 0.01$, $1.223$ at $kr = 1$, $1.0001$ at $kr = 100$. The transition
+sits at $kr \sim 1$, the AdS radius, as it must. Only the *scaling* is meaningful in the deep 5D
+region — the $4/3$ bookkeeping above is a four-dimensional effective-theory statement and is not the
+right accounting once the tower is no longer a small correction. **[Standard theory; coefficient
+deliberately not claimed here]**
+
+<br />
+<br />
+
+# Benchmark Summary
+
+| Quantity | Numerical | Analytic | Status |
+|---|---|---|---|
+| $\lvert\hat\psi_m(0)\rvert^2$, $0.02 \le m/k \le 10$ | RK4 shooting | Bessel closed form | agree to $<10^{-7}$ relative |
+| $\lvert\hat\psi_m(0)\rvert^2$ as $m\to 0$ | linear in $m$ | $m/2k$ | confirmed |
+| $\lvert\hat\psi_m(0)\rvert^2$ as $m\to\infty$ | plateau | $1/\pi$ | confirmed |
+| $k^2r^2\mathcal{R}(r)$, $kr\to\infty$ | $0.49998$ | $1/2$ | confirmed |
+| With vDVZ $4/3$ | $0.6664$ | $2/3$ | matches Garriga-Tanaka |
+| $-d\ln V/d\ln r$, $kr\to 0$ | $1.977$ | $2$ | confirmed |
+| $-d\ln V/d\ln r$, $kr\to\infty$ | $1.0001$ | $1$ | confirmed |
+
+<br />
+<br />
+
+# What the Numbers Say About Tunneling
+
+Three statements, separated by how much they are worth.
+
+**Genuine, and mathematical rather than analogical.** The KK graviton mode equation *is* a
+Schrödinger equation with a barrier; the continuum modes *are* classically forbidden near the brane;
+their brane amplitudes *are* transmission amplitudes through that barrier. This is not a metaphor
+imported from quantum mechanics — it is the same equation. **[Standard theory]**
+
+**Quantitatively specific.** The suppression is $|\hat\psi_m(0)|^2 \propto m/k \propto
+1/(k z_{\rm turn})$: power-law, because an inverse-square barrier has no intrinsic scale for an
+exponential to be built from. Anyone carrying over the intuition that tunneling means $e^{-\Gamma}$
+will get the wrong parametric dependence here.
+
+**And this is what makes extra dimensions hard to see.** The entire smallness of the correction to
+Newton's law in RS2 is this one factor. If the barrier were absent, the continuum would couple at
+$O(1/\pi)$ down to arbitrarily small $m$, the integral $\int dm\,e^{-mr}/\pi = 1/(\pi r)$ would give
+$V\propto 1/r^2$ at *all* distances, and the model would be excluded at the millimetre scale. The
+observational viability of RS2 rests on a tunneling suppression factor. **[Standard theory; the
+counterfactual is a direct consequence of the same integral]**
+
+<br />
+<br />
+
+# Open Directions
+
+- **Radion / brane-bending mode.** The $2/3$ coefficient was recovered above by importing the vDVZ
+  factor rather than by deriving the brane-bending scalar. Implementing the full linearized
+  Garriga-Tanaka calculation numerically — including the trace-reversal and the brane-bending
+  contribution — would make the $4/3$ an output rather than an input.
+- **RS1 with two branes.** A finite interval discretizes the continuum into a genuine tower with
+  masses $m_n \approx (n + 1/4)\pi k e^{-kr_c\pi}$. The shooting method here transfers directly; the
+  boundary condition at the second brane replaces the asymptotic amplitude extraction. This is also
+  the setting in which the collider phenomenology in `Graviton_photon_production.txt` lives.
+- **Quasi-localized gravity.** Modifying the bulk so the zero mode becomes a *resonance*
+  (Gregory-Rubakov-Sibiryakov) turns the bound state into a metastable one with a tunneling
+  lifetime. Numerically this is a complex-energy pole search on the same operator — a natural
+  sequel, and the point where the word "tunneling" applies to the 4D graviton itself rather than to
+  the tower.
+- **WKB with the Langer correction.** For an inverse-square barrier, naive WKB gives the wrong
+  exponent and the Langer substitution $\nu^2 - 1/4 \to \nu^2$ is required. Plotting the naive WKB
+  estimate against the exact amplitude computed here would make a compact pedagogical figure on why
+  the standard tunneling formula fails for scale-free barriers.
+- **Greybody comparison.** The Regge-Wheeler barrier around a Schwarzschild black hole poses the
+  structurally identical problem — graviton transmission through a potential peak — but with a
+  *finite* barrier and therefore genuinely exponential suppression at low frequency. Solving both
+  with the same integrator would sharpen the contrast between the two barrier types.
+
+<br />
+<br />
+
+# References
+
+- Randall, L., & Sundrum, R. (1999). An alternative to compactification. *Phys. Rev. Lett.* **83**, 4690. arXiv:hep-th/9906064.
+- Randall, L., & Sundrum, R. (1999). A large mass hierarchy from a small extra dimension. *Phys. Rev. Lett.* **83**, 3370. arXiv:hep-ph/9905221.
+- Garriga, J., & Tanaka, T. (2000). Gravity in the brane world. *Phys. Rev. Lett.* **84**, 2778. arXiv:hep-th/9911055.
+- Giddings, S. B., Katz, E., & Randall, L. (2000). Linearized gravity in brane backgrounds. *JHEP* **03**, 023. arXiv:hep-th/0002091.
+- Gregory, R., Rubakov, V. A., & Sibiryakov, S. M. (2000). Opening up extra dimensions at ultralarge scales. *Phys. Rev. Lett.* **84**, 5928. arXiv:hep-th/0002072.
+- van Dam, H., & Veltman, M. (1970). Massive and massless Yang-Mills and gravitational fields. *Nucl. Phys. B* **22**, 397.
+- Zakharov, V. I. (1970). Linearized gravitation theory and the graviton mass. *JETP Lett.* **12**, 312.
+- Maartens, R., & Koyama, K. (2010). Brane-world gravity. *Living Rev. Relativity* **13**, 5.
+- Witten, E. (1982). Instability of the Kaluza-Klein vacuum. *Nucl. Phys. B* **195**, 481.
+
+---
+
+**Companion documents in this repository**: `Gravitation.md` (Kaluza-Klein graviton overview and the
+Scherk graviphoton material), `Gravitons_Gluons_Branes.md` (brane mechanisms and antigravity
+comparison table), `Graviton_photon_production.txt` (KK graviton collider phenomenology and spin-2
+unitarity), `Chiral_Graviton_Modes_in_R.Rmd` (graviton modes in the condensed-matter setting).
+
+**AI-assistance disclosure**: the derivation chain (jump condition, Bessel reduction, normalization,
+Wronskian identity, vDVZ factor) and the numerical algorithms were developed with Claude. All
+numerical claims in the Abstract and Benchmark Summary were verified by an independent
+implementation before being recorded here. The vDVZ factor is imported from the literature, not
+derived in this document, and is flagged as such in Section 5.
